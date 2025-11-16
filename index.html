@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Calculadora Primas y Conciliación IR 2024-2025</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; margin: 18px; color:#1b1b1b; }
+  h1,h2 { color:#0b5c8a; }
+  label { display:block; margin-top:8px; }
+  input, select { padding:6px; width:220px; margin-top:4px; }
+  .row { display:flex; gap:12px; align-items:center; margin-top:8px; }
+  .box { border:1px solid #ddd; padding:12px; border-radius:6px; margin-top:12px; background:#fbfbfb; }
+  table { border-collapse:collapse; width:100%; margin-top:8px; }
+  th, td { border:1px solid #ccc; padding:8px; text-align:right; }
+  th { background:#f1f7fb; text-align:center; }
+  pre { background:#f6f6f6; padding:10px; border-radius:6px; overflow:auto; }
+  .btn { background:#0b5c8a; color:white; padding:10px 14px; border:none; border-radius:6px; cursor:pointer; margin-top:12px;}
+  .small { font-size:0.9rem; color:#555; }
+  .debit { color:#0a7a0a; }
+  .credit { color:#a00; }
+</style>
+</head>
+<body>
+  <h1>Calculadora de Primas y Conciliación Impuesto a la Renta (2024 - 2025)</h1>
+  <p class="small">Ingrese la prima (o gasto prorrateable pagado en el año de inicio), fecha de inicio y duración. Se asume que la prima se paga por completo en el año de inicio y se carga contablemente en ese año.</p>
+
+  <div class="box">
+    <label>Prima total (S/)</label>
+    <input type="number" id="prima" step="0.01" value="10000">
+
+    <div class="row">
+      <div>
+        <label>Mes inicio</label>
+        <select id="mesInicio">
+          <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option>
+          <option value="4">Abril</option><option value="5" selected>Mayo</option><option value="6">Junio</option>
+          <option value="7">Julio</option><option value="8">Agosto</option><option value="9">Setiembre</option>
+          <option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
+        </select>
+      </div>
+      <div>
+        <label>Año inicio</label>
+        <input type="number" id="anioInicio" value="2024" min="2000" max="2100">
+      </div>
+      <div>
+        <label>Duración (meses)</label>
+        <input type="number" id="duracion" value="12" min="1" max="60">
+      </div>
+    </div>
+
+    <div class="row">
+      <div>
+        <label>Utilidad contable 2024 (S/)</label>
+        <input type="number" id="util2024" step="0.01" value="1000000">
+      </div>
+      <div>
+        <label>Utilidad contable 2025 (S/)</label>
+        <input type="number" id="util2025" step="0.01" value="1000000">
+      </div>
+      <div>
+        <label>Tasa IR (%)</label>
+        <input type="number" id="tasa" step="0.01" value="29.5">
+      </div>
+    </div>
+
+    <button class="btn" id="calcular">Calcular y Generar Cuadros</button>
+  </div>
+
+  <div id="salida"></div>
+
+<script>
+function fmt(v){ return Number(v).toLocaleString('es-PE', {minimumFractionDigits:2, maximumFractionDigits:2}); }
+
+function mesesEnAnio(mesInicio, anioInicio, duracion, targetAnio){
+  // mesInicio: 1..12, duracion months
+  let meses = 0;
+  for(let i=0;i<duracion;i++){
+    let m = ((mesInicio-1 + i) % 12) + 1;
+    let y = anioInicio + Math.floor((mesInicio-1 + i) / 12);
+    if(y === targetAnio) meses++;
+  }
+  return meses;
+}
+
+document.getElementById('calcular').addEventListener('click', ()=>{
+  const prima = Number(document.getElementById('prima').value) || 0;
+  const mesInicio = Number(document.getElementById('mesInicio').value);
+  const anioInicio = Number(document.getElementById('anioInicio').value);
+  const duracion = Number(document.getElementById('duracion').value) || 1;
+  const util2024 = Number(document.getElementById('util2024').value) || 0;
+  const util2025 = Number(document.getElementById('util2025').value) || 0;
+  const tasa = Number(document.getElementById('tasa').value) / 100 || 0;
+
+  // calcular meses por año
+  const meses2024 = mesesEnAnio(mesInicio, anioInicio, duracion, 2024);
+  const meses2025 = mesesEnAnio(mesInicio, anioInicio, duracion, 2025);
+
+  const mensual = prima / duracion;
+
+  const deducible2024 = mensual * meses2024;
+  const deducible2025 = mensual * meses2025;
+
+  // Asumimos prima pagada totalmente en anioInicio (generalmente 2024)
+  const prima_pagada_2024 = (anioInicio === 2024) ? prima : 0;
+
+  // Addition temporal en 2024 = prima pagada (gasto contable) - deducible fiscal 2024
+  const adicionTemporal2024 = Math.max(0, prima_pagada_2024 - deducible2024);
+
+  // Renta imponible y calculos 2024
+  const rentaImponible2024 = util2024 + adicionTemporal2024;
+  const impuestoCorriente2024 = rentaImponible2024 * tasa;
+  const impuestoDiferido2024 = adicionTemporal2024 * tasa;
+
+  // En 2025: no gasto contable (si se cargó todo en 2024). Fiscalmente se deduce deducible2025 -> disminuye renta imponible
+  const restaTemporal2025 = deducible2025; // esto funcionará como deducción temporal fiscal en 2025
+  const rentaImponible2025 = util2025 - restaTemporal2025;
+  const impuestoCorriente2025 = rentaImponible2025 * tasa;
+
+  // Reversión impuesto diferido en 2025 (negativo contra gasto por impuesto): igual al impuesto diferido registrado en 2024
+  const reversaImpuestoDiferido2025 = -impuestoDiferido2024;
+
+  // Formateo salida
+  let out = '';
+
+  out += `<div class="box"><h2>Resumen prorrateo</h2>
+    <table>
+      <tr><th>Año</th><th>Meses con cobertura</th><th>Prorrateo mensual (S/)</th><th>Deducible fiscal (S/)</th></tr>
+      <tr><td style="text-align:center">2024</td><td style="text-align:center">${meses2024}</td><td>${fmt(mensual)}</td><td>${fmt(deducible2024)}</td></tr>
+      <tr><td style="text-align:center">2025</td><td style="text-align:center">${meses2025}</td><td>${fmt(mensual)}</td><td>${fmt(deducible2025)}</td></tr>
+    </table>
+    <p class="small">Observación: prima total pagada en 2024: S/ ${fmt(prima_pagada_2024)}</p>
+  </div>`;
+
+  // Cuadro conciliación 2024 (estilo imagen)
+  out += `<div class="box"><h2>Impuesto a la Renta 2024</h2>
+    <table>
+      <tr>
+        <th>Detalle</th>
+        <th>Impuesto Contable (S/)</th>
+        <th>Impuesto Corriente (S/)</th>
+        <th>Impuesto Diferido (S/)</th>
+      </tr>
+      <tr>
+        <td style="text-align:left">Utilidad Contable</td>
+        <td style="text-align:right">${fmt(util2024)}</td>
+        <td style="text-align:right">${fmt(util2024)}</td>
+        <td style="text-align:right">-</td>
+      </tr>
+      <tr>
+        <td style="text-align:left">Adición temporal (prima no deducible 2024)</td>
+        <td style="text-align:right">-</td>
+        <td style="text-align:right">${fmt(adicionTemporal2024)}</td>
+        <td style="text-align:right">${fmt(adicionTemporal2024)}</td>
+      </tr>
+      <tr>
+        <td style="text-align:left"><strong>Renta Neta</strong></td>
+        <td style="text-align:right">${fmt(util2024)}</td>
+        <td style="text-align:right">${fmt(rentaImponible2024)}</td>
+        <td style="text-align:right">-</td>
+      </tr>
+      <tr>
+        <td style="text-align:left">IR ${ (tasa*100).toFixed(2) }%</td>
+        <td style="text-align:right">${fmt(util2024 * tasa)}</td>
+        <td style="text-align:right">${fmt(impuestoCorriente2024)}</td>
+        <td style="text-align:right">${fmt(impuestoDiferido2024)}</td>
+      </tr>
+    </table>
+  </div>`;
+
+  // Asientos 2024
+  out += `<div class="box"><h3>Asientos contables 2024 (suponiendo prima cargada completa en 2024)</h3>
+    <table>
+      <tr><th>Cuenta (Descripción)</th><th>Debe (S/)</th><th>Haber (S/)</th></tr>
+      <tr><td style="text-align:left">60 Gastos de Seguros (gasto contable - prima total)</td><td style="text-align:right">${fmt(prima_pagada_2024)}</td><td></td></tr>
+      <tr><td style="text-align:left">(si prorratean contablemente, ajustar 18 Seguros Pagados por Anticipado)</td><td></td><td style="text-align:right">${fmt(0)}</td></tr>
+      <tr><td style="text-align:left">10 Caja / 42 Cuentas por Pagar (pago prima)</td><td></td><td style="text-align:right">${fmt(prima_pagada_2024)}</td></tr>
+    </table>
+
+    <p class="small">Registro del impuesto corriente 2024 (cuando se declara)</p>
+    <table>
+      <tr><th>Cuenta</th><th>Debe (S/)</th><th>Haber (S/)</th></tr>
+      <tr><td style="text-align:left">88 Gasto por Impuesto a la Renta (costo en P y G)</td><td style="text-align:right">${fmt(impuestoCorriente2024)}</td><td></td></tr>
+      <tr><td style="text-align:left">40 Tributos por Pagar (obligación)</td><td></td><td style="text-align:right">${fmt(impuestoCorriente2024)}</td></tr>
+    </table>
+
+    <p class="small">Reconocimiento impuesto diferido por adición temporal (pasivo diferido)</p>
+    <table>
+      <tr><th>Cuenta</th><th>Debe (S/)</th><th>Haber (S/)</th></tr>
+      <tr><td style="text-align:left">88 Gasto por Impuesto a la Renta (impuesto diferido)</td><td style="text-align:right">${fmt(impuestoDiferido2024)}</td><td></td></tr>
+      <tr><td style="text-align:left">48 Impuesto a la Renta Diferido (pasivo)</td><td></td><td style="text-align:right">${fmt(impuestoDiferido2024)}</td></tr>
+    </table>
+  </div>`;
+
+  // Cuadro conciliación 2025
+  out += `<div class="box"><h2>Impuesto a la Renta 2025</h2>
+    <table>
+      <tr>
+        <th>Detalle</th>
+        <th>Impuesto Contable (S/)</th>
+        <th>Impuesto Corriente (S/)</th>
+        <th>Impuesto Diferido (S/)</th>
+      </tr>
+      <tr>
+        <td style="text-align:left">Utilidad Contable</td>
+        <td style="text-align:right">${fmt(util2025)}</td>
+        <td style="text-align:right">${fmt(util2025)}</td>
+        <td style="text-align:right">-</td>
+      </tr>
+      <tr>
+        <td style="text-align:left">Deducción temporal (porción deducible 2025)</td>
+        <td style="text-align:right">-</td>
+        <td style="text-align:right">-${fmt(deducible2025)}</td>
+        <td style="text-align:right">-${fmt(deducible2025)}</td>
+      </tr>
+      <tr>
+        <td style="text-align:left"><strong>Renta Neta</strong></td>
+        <td style="text-align:right">${fmt(util2025)}</td>
+        <td style="text-align:right">${fmt(rentaImponible2025)}</td>
+        <td style="text-align:right">-</td>
+      </tr>
+      <tr>
+        <td style="text-align:left">IR ${ (tasa*100).toFixed(2) }%</td>
+        <td style="text-align:right">${fmt(util2025 * tasa)}</td>
+        <td style="text-align:right">${fmt(impuestoCorriente2025)}</td>
+        <td style="text-align:right">${fmt(reversaImpuestoDiferido2025)}</td>
+      </tr>
+    </table>
+  </div>`;
+
+  // Asientos 2025 (reversión)
+  out += `<div class="box"><h3>Asientos contables 2025 (reversión y deducción fiscal)</h3>
+    <p class="small">Registro de la deducción fiscal en 2025 (la empresa no registra nuevo gasto contable si lo cargó en 2024; fiscalmente se efectúa deducción)</p>
+    <table>
+      <tr><th>Cuenta</th><th>Debe (S/)</th><th>Haber (S/)</th></tr>
+      <tr><td style="text-align:left">18 Seguros Pagados por Anticipado (reversión a gasto - si se hubiera usado)</td><td style="text-align:right">${fmt(deducible2025)}</td><td></td></tr>
+      <tr><td style="text-align:left">60 Gastos de Seguros (gasto reconocido relacionado)</td><td></td><td style="text-align:right">${fmt(deducible2025)}</td></tr>
+    </table>
+
+    <p class="small">Reversión del impuesto diferido registrado en 2024</p>
+    <table>
+      <tr><th>Cuenta</th><th>Debe (S/)</th><th>Haber (S/)</th></tr>
+      <tr><td style="text-align:left">48 Impuesto a la Renta Diferido</td><td style="text-align:right">${fmt(impuestoDiferido2024)}</td><td></td></tr>
+      <tr><td style="text-align:left">88 Gasto por Impuesto a la Renta (disminución del gasto por impuesto)</td><td></td><td style="text-align:right">${fmt(impuestoDiferido2024)}</td></tr>
+    </table>
+  </div>`;
+
+  // Resumen numérico
+  out += `<div class="box"><h2>Resumen numérico final</h2>
+    <table>
+      <tr><th>Concepto</th><th>2024 (S/)</th><th>2025 (S/)</th></tr>
+      <tr><td style="text-align:left">Deducible fiscal</td><td style="text-align:right">${fmt(deducible2024)}</td><td style="text-align:right">${fmt(deducible2025)}</td></tr>
+      <tr><td style="text-align:left">Adición temporal (2024)</td><td style="text-align:right">${fmt(adicionTemporal2024)}</td><td style="text-align:right">-</td></tr>
+      <tr><td style="text-align:left">Impuesto corriente</td><td style="text-align:right">${fmt(impuestoCorriente2024)}</td><td style="text-align:right">${fmt(impuestoCorriente2025)}</td></tr>
+      <tr><td style="text-align:left">Impuesto diferido (registrado 2024)</td><td style="text-align:right">${fmt(impuestoDiferido2024)}</td><td style="text-align:right">-${fmt(impuestoDiferido2024)}</td></tr>
+    </table>
+  </div>`;
+
+  document.getElementById('salida').innerHTML = out;
+});
+</script>
+</body>
+</html>
